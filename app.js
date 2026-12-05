@@ -17,7 +17,7 @@
     return {
       settings: { daily: 20, order: 1, review: 1, theme: 'dark', subj: [] },
       wrong: {}, hist: {}, total: 0, right: 0, seen: {},
-      today: { d: '', ids: [] }
+      today: { d: '', ids: [], i: 0, pk: {} }
     };
   }
   var state = load();
@@ -28,6 +28,9 @@
       var s = JSON.parse(raw), d = defaults();
       for (var k in d) if (!(k in s)) s[k] = d[k];
       for (var k2 in d.settings) if (!(k2 in s.settings)) s.settings[k2] = d.settings[k2];
+      if (!s.today) s.today = d.today;
+      if (!('i' in s.today)) s.today.i = 0;
+      if (!s.today.pk) s.today.pk = {};
       return s;
     } catch (e) { return defaults(); }
   }
@@ -121,7 +124,7 @@
 
   function ensureQueue() {
     var t = todayStr();
-    if (state.today.d !== t) { state.today = { d: t, ids: [] }; save(); }
+    if (state.today.d !== t) { state.today = { d: t, ids: [], i: 0, pk: {} }; save(); }
     if (mode === 'daily') {
       if (!state.today.ids.length) { state.today.ids = buildQueue(); save(); }
       queue = state.today.ids.filter(function (id) { return MAP[id]; });
@@ -142,10 +145,14 @@
   /* ---------- 渲染：刷题 ---------- */
   function renderQuiz() {
     var t = todayStr();
-    if (state.today.d !== t) { state.today = { d: t, ids: [] }; save(); }
+    if (state.today.d !== t) { state.today = { d: t, ids: [], i: 0, pk: {} }; save(); }
     if (mode === 'daily' && !state.today.ids.length) { state.today.ids = buildQueue(); save(); }
 
-    if (mode === 'daily') queue = state.today.ids.filter(function (id) { return MAP[id]; });
+    if (mode === 'daily') {
+      queue = state.today.ids.filter(function (id) { return MAP[id]; });
+      var saved = state.today.i | 0;          // 接着上次那一题继续
+      if (saved > 0 && saved < queue.length) qi = saved;
+    }
 
     var h = histToday();
     $('#d1').textContent = h.n;
@@ -173,7 +180,7 @@
       if (mode === 'daily') {
         var b = $('#btnMore');
         if (b) b.onclick = function () {
-          state.today.ids = []; queue = []; qi = 0;
+          state.today.ids = []; state.today.i = 0; state.today.pk = {}; queue = []; qi = 0;
           renderQuiz();
         };
       }
@@ -212,6 +219,14 @@
     });
     var sb = $('#btnSubmit');
     if (sb) sb.onclick = function () { if (picked.length) judge(); else toast('先选一个再确认呀'); };
+
+    // 上次已经答过这道题：直接把结果摆出来，不用重做
+    var last = mode === 'daily' && (state.today.pk || {})[q.id];
+    if (last) {
+      picked = last.split('');
+      judged = true;
+      showResult(q, last, last === q.a);
+    }
   }
 
   function esc(s) {
@@ -234,13 +249,7 @@
     if (btn) btn.classList.toggle('sel', picked.indexOf(k) >= 0);
   }
 
-  function judge() {
-    var q = MAP[queue[qi]];
-    if (!q || judged) return;
-    judged = true;
-    var user = picked.slice().sort().join('');
-    var ok = user === q.a;
-
+  function showResult(q, user, ok) {
     document.querySelectorAll('.opt').forEach(function (b) {
       var k = b.getAttribute('data-k');
       b.classList.remove('sel');
@@ -262,8 +271,20 @@
       (qi + 1 < queue.length ? '下一题' : '完成这一组') + '</button></div>';
 
     $('#btnNext').onclick = next;
+  }
+
+  function judge() {
+    var q = MAP[queue[qi]];
+    if (!q || judged) return;
+    judged = true;
+    var user = picked.slice().sort().join('');
+    var ok = user === q.a;
+
+    showResult(q, user, ok);
 
     // 记录
+    state.today.pk = state.today.pk || {};
+    state.today.pk[q.id] = user;
     markAnswer(ok);
     state.seen[q.id] = 1;
     if (ok) {
@@ -289,7 +310,8 @@
   function next() {
     qi++;
     if (mode === 'daily') {
-      var remain = state.today.ids.filter(function (id) { return MAP[id]; });
+      state.today.i = qi;
+      save();
       if (qi >= queue.length) { renderQuiz(); return; }
     }
     renderQuiz();
@@ -420,8 +442,8 @@
         save();
         segOn(sel, String(state.settings[key]));
         if (key === 'theme') applyTheme();
-        if (key === 'daily') { state.today.ids = []; queue = []; qi = 0; renderQuiz(); }
-        if (key === 'order') { state.today.ids = []; queue = []; qi = 0; renderQuiz(); }
+        if (key === 'daily') { state.today.ids = []; state.today.i = 0; state.today.pk = {}; queue = []; qi = 0; renderQuiz(); }
+        if (key === 'order') { state.today.ids = []; state.today.i = 0; state.today.pk = {}; queue = []; qi = 0; renderQuiz(); }
         if (key === 'review') renderQuiz();
       };
     });
@@ -448,6 +470,7 @@
       if (arr.length >= SUBS.length) arr = [];      // 六科全选 = 不限制
       state.settings.subj = arr;
       state.today.ids = [];                         // 按新范围重新组卷
+      state.today.i = 0; state.today.pk = {};
       save();
       renderMe(); renderQuiz();
       toast(arr.length ? '只刷 ' + arr.join('、') : '改成全部六科');

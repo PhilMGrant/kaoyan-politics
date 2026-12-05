@@ -1,8 +1,8 @@
-const CACHE = 'zzst-v4';
+const CACHE = 'zzst-v5';
 const ASSETS = ['./', './index.html', './app.js', './data.js', './manifest.webmanifest',
   './icon-180.png', './icon-192.png', './icon-512.png'];
-// 题库走网络优先：改了数据立刻生效，断网时回落到缓存
-const NET_FIRST = /\/data\.js$/;
+// 页面、脚本、题库都走网络优先：更新立刻生效，断网时回落到缓存
+const NET_FIRST = /\.(?:html|js|webmanifest)$/;
 const FALLBACK = new URL('./index.html', self.location).href;
 
 self.addEventListener('install', e => {
@@ -21,7 +21,7 @@ self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (url.origin !== location.origin) return;
 
-  if (NET_FIRST.test(url.pathname)) {
+  if (NET_FIRST.test(url.pathname) || url.pathname.slice(-1) === '/') {
     e.respondWith(
       fetch(e.request).then(r => {
         if (r && r.ok) { const c = r.clone(); caches.open(CACHE).then(x => x.put(e.request, c)); }
