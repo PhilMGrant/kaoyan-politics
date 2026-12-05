@@ -135,6 +135,9 @@ html[data-theme="light"] .opt.dim{opacity:.6;background:#f7f8fa}
 .setrow .lb{font-size:15px}
 .setrow .hp{font-size:12px;color:var(--tx3);margin-top:3px}
 .seg{display:flex;background:var(--card2);border-radius:10px;padding:3px;gap:2px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;padding:12px 0 14px;border-bottom:1px solid var(--line)}
+.chip{padding:8px 14px;border-radius:999px;background:var(--card2);color:var(--tx2);font-size:14px;border:1px solid transparent}
+.chip.on{background:var(--pri);color:#fff}
 .seg button{padding:6px 12px;border-radius:8px;font-size:14px;color:var(--tx2)}
 .seg button.on{background:var(--pri);color:#fff}
 
@@ -223,6 +226,10 @@ html[data-theme="light"] #tabbar{background:rgba(245,246,248,.92)}
           <button data-v="10">10</button><button data-v="20">20</button><button data-v="30">30</button><button data-v="50">50</button>
         </div>
       </div>
+      <div class="setrow">
+        <div><div class="lb">刷题范围</div><div class="hp">不选就是全部，只点一科就只刷那一科</div></div>
+      </div>
+      <div class="chips" id="subjPick"></div>
       <div class="setrow">
         <div><div class="lb">出题顺序</div><div class="hp">乱序更像斩单词的随机抽题</div></div>
         <div class="seg" id="segOrder">

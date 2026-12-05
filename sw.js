@@ -1,4 +1,4 @@
-const CACHE = 'zzst-v3';
+const CACHE = 'zzst-v4';
 const ASSETS = ['./', './index.html', './app.js', './data.js', './manifest.webmanifest',
   './icon-180.png', './icon-192.png', './icon-512.png'];
 // 题库走网络优先：改了数据立刻生效，断网时回落到缓存

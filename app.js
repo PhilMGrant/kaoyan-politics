@@ -5,6 +5,9 @@
   var BANK = window.BANK || [];
   var MAP = {};
   BANK.forEach(function (q) { MAP[q.id] = q; });
+  var SUBS = ['马原', '毛中特', '新思想', '史纲', '思修', '时政'].filter(function (x) {
+    return BANK.some(function (q) { return q.s === x; });
+  });
 
   var GAPS = [1, 2, 4, 7, 15, 30];      // 错题复习间隔（天）
   var KEY = 'zzst_v1';
@@ -12,7 +15,7 @@
   /* ---------- 存储 ---------- */
   function defaults() {
     return {
-      settings: { daily: 20, order: 1, review: 1, theme: 'dark' },
+      settings: { daily: 20, order: 1, review: 1, theme: 'dark', subj: [] },
       wrong: {}, hist: {}, total: 0, right: 0, seen: {},
       today: { d: '', ids: [] }
     };
@@ -89,25 +92,28 @@
 
   function buildQueue() {
     var want = state.settings.daily;
+    var sel = state.settings.subj || [];
+    var pool = sel.length ? BANK.filter(function (q) { return sel.indexOf(q.s) >= 0; }) : BANK;
     var ids = [];
     var used = {};
 
     if (state.settings.review) {
-      var due = dueWrongIds().sort(function (a, b) { return state.wrong[a].t - state.wrong[b].t; });
+      var due = dueWrongIds().filter(function (id) { return sel.length ? sel.indexOf(MAP[id].s) >= 0 : true; })
+        .sort(function (a, b) { return state.wrong[a].t - state.wrong[b].t; });
       var cap = Math.ceil(want * 0.6);
       for (var i = 0; i < due.length && ids.length < cap; i++) {
         if (!used[due[i]]) { used[due[i]] = 1; ids.push(due[i]); }
       }
     }
 
-    var fresh = BANK.filter(function (q) { return !state.seen[q.id] && !used[q.id]; });
+    var fresh = pool.filter(function (q) { return !state.seen[q.id] && !used[q.id]; });
     if (state.settings.order) shuffle(fresh);
     for (var j = 0; j < fresh.length && ids.length < want; j++) {
       used[fresh[j].id] = 1; ids.push(fresh[j].id);
     }
 
     if (ids.length < want) {                       // 题库刷完了，随机补
-      var rest = shuffle(BANK.filter(function (q) { return !used[q.id]; }).slice());
+      var rest = shuffle(pool.filter(function (q) { return !used[q.id]; }).slice());
       for (var k = 0; k < rest.length && ids.length < want; k++) ids.push(rest[k].id);
     }
     return ids;
@@ -368,11 +374,16 @@
     segOn('#segOrder', String(s.order));
     segOn('#segReview', String(s.review));
     segOn('#segTheme', s.theme);
+    var sel = s.subj || [];
+    $('#subjPick').innerHTML = SUBS.map(function (x) {
+      var on = sel.length ? sel.indexOf(x) >= 0 : true;
+      return '<button class="chip' + (on ? ' on' : '') + '" data-s="' + x + '">' + x + '</button>';
+    }).join('');
     var ys = {}, base = 0;
     BANK.forEach(function (q) { if (q.y) ys[q.y] = (ys[q.y] || 0) + 1; else base++; });
     var keys = Object.keys(ys).sort();
     $('#bankInfo').textContent = BANK.length + ' 题 · ' + keys[0] + '—' + keys[keys.length - 1] + ' 年真题' +
-      (base ? ' + ' + base + ' 道基础题' : '');
+      (base ? ' + ' + base + ' 道基础题' : '') + (sel.length ? ' · 只刷 ' + sel.join('/') : '');
   }
   function segOn(sel, v) {
     document.querySelectorAll(sel + ' button').forEach(function (b) {
@@ -426,6 +437,21 @@
     bindSeg('#segOrder', 'order', Number);
     bindSeg('#segReview', 'review', Number);
     bindSeg('#segTheme', 'theme', String);
+
+    $('#subjPick').onclick = function (e) {
+      var b = e.target.closest ? e.target.closest('.chip') : null;
+      if (!b) return;
+      var s = b.getAttribute('data-s');
+      var arr = (state.settings.subj || []).slice();
+      var i = arr.indexOf(s);
+      if (i >= 0) arr.splice(i, 1); else arr.push(s);
+      if (arr.length >= SUBS.length) arr = [];      // 六科全选 = 不限制
+      state.settings.subj = arr;
+      state.today.ids = [];                         // 按新范围重新组卷
+      save();
+      renderMe(); renderQuiz();
+      toast(arr.length ? '只刷 ' + arr.join('、') : '改成全部六科');
+    };
 
     document.querySelectorAll('#tabbar button').forEach(function (b) {
       b.onclick = function () { switchView(b.getAttribute('data-v')); };
