@@ -1,7 +1,9 @@
-const CACHE = 'zzst-v2';
-const ASSETS = ['./', './index.html', './app.js', './data.js', './manifest.webmanifest'];
+const CACHE = 'zzst-v3';
+const ASSETS = ['./', './index.html', './app.js', './data.js', './manifest.webmanifest',
+  './icon-180.png', './icon-192.png', './icon-512.png'];
 // 题库走网络优先：改了数据立刻生效，断网时回落到缓存
 const NET_FIRST = /\/data\.js$/;
+const FALLBACK = new URL('./index.html', self.location).href;
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
@@ -40,7 +42,7 @@ self.addEventListener('fetch', e => {
       return fetch(e.request).then(r => {
         if (r && r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }
         return r;
-      }).catch(() => caches.match('./index.html'));
+      }).catch(() => caches.match(FALLBACK));
     })
   );
 });
