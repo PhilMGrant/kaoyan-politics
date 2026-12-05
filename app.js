@@ -1,4 +1,4 @@
-﻿/* 考研政治刷题 —— 单页 PWA，数据全本地 */
+/* 考研政治刷题 —— 单页 PWA，数据全本地 */
 (function () {
   'use strict';
 
@@ -177,8 +177,8 @@
     var html =
       '<div class="card">' +
       '<div class="qmeta">' +
-      '<span class="tag">' + q.y + ' 年</span>' +
-      '<span class="tag">第 ' + q.n + ' 题</span>' +
+      '<span class="tag">' + (q.y ? q.y + ' 年' : '基础') + '</span>' +
+      '<span class="tag">' + (q.y ? '第 ' + q.n + ' 题' : '知识点') + '</span>' +
       '<span class="tag">' + q.s + '</span>' +
       '<span class="tag' + (q.t ? ' multi' : '') + '">' + (q.t ? '多选' : '单选') + '</span>' +
       (mode === 'review' ? '<span class="tag" style="color:var(--warn)">复习中 ' + (qi + 1) + '/' + queue.length + '</span>' : '') +
@@ -311,7 +311,7 @@
       var q = MAP[id], w = state.wrong[id];
       return '<div class="row" data-id="' + id + '">' +
         '<div class="g"><div class="t1">' + esc(q.q) + '</div>' +
-        '<div class="t2">' + q.y + ' 年 · 第 ' + q.n + ' 题 · ' + q.s + ' · 答案 ' + q.a + '</div></div>' +
+        '<div class="t2">' + (q.y ? q.y + ' 年 · 第 ' + q.n + ' 题' : '基础题') + ' · ' + q.s + ' · 答案 ' + q.a + '</div></div>' +
         '<div class="badge">错 ' + w.c + ' 次</div></div>';
     }).join('');
     box.querySelectorAll('.row').forEach(function (r) {
@@ -368,10 +368,11 @@
     segOn('#segOrder', String(s.order));
     segOn('#segReview', String(s.review));
     segOn('#segTheme', s.theme);
-    var ys = {};
-    BANK.forEach(function (q) { ys[q.y] = (ys[q.y] || 0) + 1; });
+    var ys = {}, base = 0;
+    BANK.forEach(function (q) { if (q.y) ys[q.y] = (ys[q.y] || 0) + 1; else base++; });
     var keys = Object.keys(ys).sort();
-    $('#bankInfo').textContent = BANK.length + ' 题 · ' + keys[0] + '—' + keys[keys.length - 1] + ' 年';
+    $('#bankInfo').textContent = BANK.length + ' 题 · ' + keys[0] + '—' + keys[keys.length - 1] + ' 年真题' +
+      (base ? ' + ' + base + ' 道基础题' : '');
   }
   function segOn(sel, v) {
     document.querySelectorAll(sel + ' button').forEach(function (b) {
