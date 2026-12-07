@@ -201,8 +201,10 @@
 
     ['A', 'B', 'C', 'D'].forEach(function (k, i) {
       html += '<button class="opt" data-k="' + k + '">' +
-        '<span class="k">' + k + '</span>' +
-        '<span class="tx">' + esc(q.o[i]) + '</span></button>';
+        '<span class="row"><span class="k">' + k + '</span>' +
+        '<span class="tx">' + esc(q.o[i]) + '</span>' +
+        '<span class="hint"></span></span>' +
+        '<span class="oexp"></span></button>';
     });
 
     html += '</div>';
@@ -256,6 +258,21 @@
       if (q.a.indexOf(k) >= 0) b.classList.add('right');
       else if (picked.indexOf(k) >= 0) b.classList.add('wrong');
       else b.classList.add('dim');
+
+      var own = q.oe && q.oe[k] ? String(q.oe[k]) : '';
+      var exp = b.querySelector('.oexp');
+      var hint = b.querySelector('.hint');
+      if (own) {
+        exp.textContent = own;
+        b.classList.add('ask');
+        if (hint) hint.textContent = '▾';
+        b.onclick = function () {
+          b.classList.toggle('open');
+          if (hint) hint.textContent = b.classList.contains('open') ? '▴' : '▾';
+        };
+      } else if (hint) {
+        hint.textContent = '';
+      }
     });
     var ma = $('#multiActions'); if (ma) ma.remove();
 
@@ -267,6 +284,7 @@
       '<div class="ansline">正确答案 <b>' + q.a + '</b>' +
       (ok ? '' : '　你选了 ' + (user || '—')) + '</div>' +
       '<div class="explain">' + esc(q.e || '这道题暂无解析') + '</div>' +
+      (q.oe ? '<div class="tip">想看某一项单独的分析？点上面那个选项就行</div>' : '') +
       '<div class="actions"><button class="btn" id="btnNext">' +
       (qi + 1 < queue.length ? '下一题' : '完成这一组') + '</button></div>';
 
