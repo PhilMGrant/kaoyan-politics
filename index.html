@@ -131,6 +131,9 @@ html[data-theme="light"] .opt.dim{opacity:.6;background:#f7f8fa}
 .row .t1{font-size:14px;line-height:1.5;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .row .t2{font-size:12px;color:var(--tx3);margin-top:4px}
 .row .badge{font-size:12px;color:var(--err);background:rgba(239,68,68,.14);padding:3px 8px;border-radius:99px;flex:0 0 auto}
+.row.done{opacity:.62}
+.row.done .badge{color:var(--ok);background:rgba(34,197,94,.15)}
+.row .badge.okn{color:var(--ok);background:rgba(34,197,94,.14)}
 
 .empty{text-align:center;color:var(--tx3);font-size:14px;padding:60px 20px;line-height:1.8}
 
@@ -217,6 +220,10 @@ html[data-theme="light"] #tabbar{background:rgba(245,246,248,.92)}
       <div><div class="num" id="s1">0</div><div class="lb">累计答题</div></div>
       <div><div class="num" id="s2">0%</div><div class="lb">总正确率</div></div>
       <div><div class="num" id="s3">0</div><div class="lb">连续天数</div></div>
+    </div>
+    <div class="card">
+      <div style="font-size:14px;font-weight:600;margin-bottom:6px">错题复习</div>
+      <div id="reviewStat" style="font-size:13px;line-height:1.7;color:var(--tx2)">—</div>
     </div>
     <div class="card">
       <div style="font-size:14px;font-weight:600;margin-bottom:4px">分科正确率</div>

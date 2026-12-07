@@ -17,6 +17,7 @@
     return {
       settings: { daily: 20, order: 1, review: 1, theme: 'dark', subj: [] },
       wrong: {}, hist: {}, total: 0, right: 0, seen: {},
+      review: { n: 0, r: 0 },
       today: { d: '', ids: [], i: 0, pk: {} }
     };
   }
@@ -31,6 +32,11 @@
       if (!s.today) s.today = d.today;
       if (!('i' in s.today)) s.today.i = 0;
       if (!s.today.pk) s.today.pk = {};
+      for (var id in s.wrong) {                       // 老数据补字段
+        if (!s.wrong[id] || typeof s.wrong[id] !== 'object') { delete s.wrong[id]; continue; }
+        if (!('ok' in s.wrong[id])) s.wrong[id].ok = 0;
+        if (!('seenAt' in s.wrong[id])) s.wrong[id].seenAt = 0;
+      }
       return s;
     } catch (e) { return defaults(); }
   }
@@ -63,7 +69,9 @@
   }
   function buzz(ms) { if (navigator.vibrate) try { navigator.vibrate(ms); } catch (e) {} }
 
-  /* ---------- 今日统计 ---------- */
+  /* ---------- 统计 ---------- */
+  var MASTER_AT = 4;                      // 连对几次算「已掌握」
+
   function histToday() { return state.hist[todayStr()] || { n: 0, r: 0 }; }
   function markAnswer(ok) {
     var k = todayStr();
@@ -71,6 +79,11 @@
     state.hist[k].n++;
     state.total++;
     if (ok) { state.hist[k].r++; state.right++; }
+  }
+  function markReview(ok) {
+    if (!state.review) state.review = { n: 0, r: 0 };
+    state.review.n++;
+    if (ok) state.review.r++;
   }
   function calcStreak() {
     var d = new Date(), n = 0;
@@ -87,6 +100,9 @@
     return Object.keys(state.wrong).filter(function (id) {
       return MAP[id] && state.wrong[id].t <= now;
     });
+  }
+  function wrongIdsAll() {
+    return Object.keys(state.wrong).filter(function (id) { return MAP[id]; });
   }
 
   /* ---------- 队列 ---------- */
@@ -133,10 +149,24 @@
   }
 
   function startReview() {
-    var all = Object.keys(state.wrong).filter(function (id) { return MAP[id]; });
-    if (!all.length) { toast('错题本是空的哦'); return; }
-    shuffle(all);
-    queue = all.slice(0, 30);
+    var due = dueWrongIds();
+    if (!due.length) {
+      var all = wrongIdsAll();
+      if (!all.length) { toast('错题本是空的哦'); return; }
+      if (all.every(function (id) { return state.wrong[id].mastered; })) {
+        toast('错题都掌握啦，想练的话去错题本里点');
+        return;
+      }
+      toast('今天没有到期的错题，休息一下～');
+      return;
+    }
+    due.sort(function (a, b) { return state.wrong[a].t - state.wrong[b].t; });
+    var sel = state.settings.subj || [];
+    if (sel.length) {
+      var f = due.filter(function (id) { return sel.indexOf(MAP[id].s) >= 0; });
+      if (f.length) due = f;
+    }
+    queue = due.slice(0, 30);
     qi = 0; mode = 'review';
     renderQuiz();
     switchView('quiz');
@@ -158,9 +188,14 @@
     $('#d1').textContent = h.n;
     $('#d2').textContent = h.n ? Math.round(h.r / h.n * 100) + '%' : '—';
     $('#d3').textContent = dueWrongIds().length;
-    $('#pillToday').textContent = '今日 ' + h.n + '/' + state.settings.daily;
-    var pct = Math.min(100, h.n / state.settings.daily * 100);
-    $('#prog>i').style.width = pct + '%';
+    if (mode === 'review') {
+      $('#pillToday').textContent = '复习 ' + Math.min(qi + 1, queue.length) + '/' + queue.length;
+      $('#prog>i').style.width = Math.min(100, (qi + 1) / Math.max(1, queue.length) * 100) + '%';
+    } else {
+      $('#pillToday').textContent = '今日 ' + h.n + '/' + state.settings.daily;
+      var pct = Math.min(100, h.n / state.settings.daily * 100);
+      $('#prog>i').style.width = pct + '%';
+    }
 
     var wrap = $('#qwrap');
     var q = MAP[queue[qi]];
@@ -303,17 +338,28 @@
     // 记录
     state.today.pk = state.today.pk || {};
     state.today.pk[q.id] = user;
-    markAnswer(ok);
+    if (mode === 'daily') markAnswer(ok); else markReview(ok);
     state.seen[q.id] = 1;
-    if (ok) {
-      if (state.wrong[q.id]) { delete state.wrong[q.id]; }
-      buzz(12);
-    } else {
-      var w = state.wrong[q.id] || { c: 0 };
-      w.c++;
-      w.t = Date.now() + GAPS[Math.min(w.c - 1, GAPS.length - 1)] * 86400000;
+    var w = state.wrong[q.id];
+    var now = Date.now();
+    if (!ok) {
+      w = w || { c: 0, ok: 0 };
+      w.c = (w.c || 0) + 1;
+      w.ok = 0;
+      w.mastered = 0;
+      w.seenAt = now;
+      w.t = now + GAPS[0] * 86400000;     // 出错，明天再来
       state.wrong[q.id] = w;
       buzz([24, 60, 24]);
+    } else if (w) {
+      w.ok = (w.ok || 0) + 1;
+      w.seenAt = now;
+      var idx = Math.min(w.ok, GAPS.length - 1);
+      w.t = now + GAPS[idx] * 86400000;
+      if (w.ok >= MASTER_AT) { w.mastered = 1; w.t = now + GAPS[GAPS.length - 1] * 86400000; }
+      buzz(12);
+    } else {
+      buzz(12);
     }
     save();
     updateWrongDot();
@@ -338,16 +384,24 @@
 
   /* ---------- 渲染：错题 ---------- */
   function updateWrongDot() {
-    var n = Object.keys(state.wrong).length;
+    var n = Object.keys(state.wrong).filter(function (id) { return !state.wrong[id].mastered; }).length;
     var d = $('#wrongDot');
     d.textContent = n;
     d.classList.toggle('on', n > 0);
   }
   function renderWrong() {
     var ids = Object.keys(state.wrong).filter(function (id) { return MAP[id]; });
-    ids.sort(function (a, b) { return state.wrong[b].c - state.wrong[a].c; });
+    ids.sort(function (a, b) {
+      var wa = state.wrong[a], wb = state.wrong[b];
+      if (!!wa.mastered !== !!wb.mastered) return wa.mastered ? 1 : -1;
+      if (wb.c !== wa.c) return wb.c - wa.c;
+      return (wa.t || 0) - (wb.t || 0);
+    });
+    var dueN = dueWrongIds().length;
+    var masterN = ids.filter(function (id) { return state.wrong[id].mastered; }).length;
     $('#wrongSum').textContent = '共 ' + ids.length + ' 题' +
-      (dueWrongIds().length ? ' · ' + dueWrongIds().length + ' 题待复习' : '');
+      (dueN ? ' · ' + dueN + ' 题待复习' : '') +
+      (masterN ? ' · ' + masterN + ' 题已掌握' : '');
     var box = $('#wrongList');
     if (!ids.length) {
       box.innerHTML = '<div class="empty">还没有错题呢<br>答错的题会自动收到这里</div>';
@@ -355,10 +409,12 @@
     }
     box.innerHTML = ids.map(function (id) {
       var q = MAP[id], w = state.wrong[id];
-      return '<div class="row" data-id="' + id + '">' +
+      var tag = w.mastered ? '已掌握' :
+        (w.ok ? '连对 ' + w.ok + ' 次' : '错 ' + w.c + ' 次');
+      return '<div class="row' + (w.mastered ? ' done' : '') + '" data-id="' + id + '">' +
         '<div class="g"><div class="t1">' + esc(q.q) + '</div>' +
         '<div class="t2">' + (q.y ? q.y + ' 年 · 第 ' + q.n + ' 题' : '基础题') + ' · ' + q.s + ' · 答案 ' + q.a + '</div></div>' +
-        '<div class="badge">错 ' + w.c + ' 次</div></div>';
+        '<div class="badge' + (w.ok ? ' okn' : '') + '">' + tag + '</div></div>';
     }).join('');
     box.querySelectorAll('.row').forEach(function (r) {
       r.onclick = function () {
@@ -375,6 +431,15 @@
     $('#s1').textContent = state.total;
     $('#s2').textContent = state.total ? Math.round(state.right / state.total * 100) + '%' : '—';
     $('#s3').textContent = calcStreak();
+
+    var rv = state.review || { n: 0, r: 0 };
+    var rs = $('#reviewStat');
+    if (rs) {
+      rs.textContent = rv.n ?
+        '复习 ' + rv.n + ' 次 · 正确率 ' + Math.round(rv.r / rv.n * 100) + '%' +
+        '　|　错题 ' + wrongIdsAll().length + ' 题，' + dueWrongIds().length + ' 题待复习' :
+        '还没复习过。错题会按 1/2/4/7/15/30 天的间隔回来找你';
+    }
 
     // 分科
     var subj = {};
