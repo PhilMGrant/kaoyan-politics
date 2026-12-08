@@ -17,7 +17,7 @@
     return {
       settings: { daily: 20, order: 1, review: 1, theme: 'dark', subj: [] },
       wrong: {}, hist: {}, total: 0, right: 0, seen: {},
-      review: { n: 0, r: 0 },
+      review: { n: 0, r: 0 }, ver: 2,
       today: { d: '', ids: [], i: 0, pk: {} }
     };
   }
@@ -27,6 +27,10 @@
       var raw = localStorage.getItem(KEY);
       if (!raw) return defaults();
       var s = JSON.parse(raw), d = defaults();
+      if (!s.ver || s.ver < 2) {                    // v2：计划只放没做过的题，老队列作废
+        s.ver = 2;
+        s.today = { d: todayStr(), ids: [], i: 0, pk: {} };
+      }
       for (var k in d) if (!(k in s)) s[k] = d[k];
       for (var k2 in d.settings) if (!(k2 in s.settings)) s.settings[k2] = d.settings[k2];
       if (!s.today) s.today = d.today;
@@ -116,23 +120,19 @@
     var ids = [];
     var used = {};
 
-    if (state.settings.review) {
-      var due = dueWrongIds().filter(function (id) { return sel.length ? sel.indexOf(MAP[id].s) >= 0 : true; })
-        .sort(function (a, b) { return state.wrong[a].t - state.wrong[b].t; });
-      var cap = Math.ceil(want * 0.6);
-      for (var i = 0; i < due.length && ids.length < cap; i++) {
-        if (!used[due[i]]) { used[due[i]] = 1; ids.push(due[i]); }
-      }
-    }
-
-    var fresh = pool.filter(function (q) { return !state.seen[q.id] && !used[q.id]; });
+    // 计划里只放没做过的题；错题一律走「复习」入口
+    var fresh = pool.filter(function (q) { return !state.seen[q.id]; });
     if (state.settings.order) shuffle(fresh);
     for (var j = 0; j < fresh.length && ids.length < want; j++) {
       used[fresh[j].id] = 1; ids.push(fresh[j].id);
     }
 
-    if (ids.length < want) {                       // 题库刷完了，随机补
-      var rest = shuffle(pool.filter(function (q) { return !used[q.id]; }).slice());
+    if (ids.length < want) {                       // 新题不够了，补做过的，优先今天没碰过的
+      var pk = state.today.pk || {};
+      var cand = pool.filter(function (q) { return !used[q.id]; });
+      var a = shuffle(cand.filter(function (q) { return !pk[q.id]; }));
+      var b = shuffle(cand.filter(function (q) { return !!pk[q.id]; }));
+      var rest = a.concat(b);
       for (var k = 0; k < rest.length && ids.length < want; k++) ids.push(rest[k].id);
     }
     return ids;
@@ -485,7 +485,6 @@
     var s = state.settings;
     segOn('#segDaily', String(s.daily));
     segOn('#segOrder', String(s.order));
-    segOn('#segReview', String(s.review));
     segOn('#segTheme', s.theme);
     var sel = s.subj || [];
     $('#subjPick').innerHTML = SUBS.map(function (x) {
@@ -555,7 +554,6 @@
     applyTheme();
     bindSeg('#segDaily', 'daily', Number);
     bindSeg('#segOrder', 'order', Number);
-    bindSeg('#segReview', 'review', Number);
     bindSeg('#segTheme', 'theme', String);
 
     $('#subjPick').onclick = function (e) {
