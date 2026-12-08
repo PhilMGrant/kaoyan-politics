@@ -168,8 +168,7 @@
     }
     queue = due.slice(0, 30);
     qi = 0; mode = 'review';
-    renderQuiz();
-    switchView('quiz');
+    switchView('quiz', true);
   }
 
   /* ---------- 渲染：刷题 ---------- */
@@ -181,7 +180,7 @@
     if (mode === 'daily') {
       queue = state.today.ids.filter(function (id) { return MAP[id]; });
       var saved = state.today.i | 0;          // 接着上次那一题继续
-      if (saved > 0 && saved < queue.length) qi = saved;
+      qi = Math.min(saved, queue.length);
     }
 
     var h = histToday();
@@ -201,6 +200,19 @@
     var q = MAP[queue[qi]];
 
     if (!q) {
+      if (mode === 'review') {
+        wrap.innerHTML =
+          '<div class="card empty" style="padding:40px 20px">' +
+          '<div style="font-size:40px;margin-bottom:12px">✅</div>' +
+          '<div style="color:var(--tx);font-size:16px;font-weight:600;margin-bottom:6px">这一轮复习完成</div>' +
+          '<div style="font-size:13px;color:var(--tx3);margin-bottom:20px">' +
+          '复习了 ' + queue.length + ' 题 · 累计复习 ' + ((state.review && state.review.n) || 0) + ' 次</div>' +
+          '<button class="btn" id="btnBackDaily">回到今天的计划</button>' +
+          '</div>';
+        var bd = $('#btnBackDaily');
+        if (bd) bd.onclick = function () { enterDaily(); };
+        return;
+      }
       var done = h.n >= state.settings.daily;
       wrap.innerHTML =
         '<div class="card empty" style="padding:40px 20px">' +
@@ -209,16 +221,13 @@
         (done ? '今日目标达成' : '这一组刷完了') + '</div>' +
         '<div style="font-size:13px;color:var(--tx3);margin-bottom:20px">' +
         '已刷 ' + h.n + ' 题 · 正确率 ' + (h.n ? Math.round(h.r / h.n * 100) : 0) + '%</div>' +
-        (mode === 'review' ? '<button class="btn" onclick="location.reload()">退出复习</button>' :
-          '<button class="btn" id="btnMore">再来一组</button>') +
+        '<button class="btn" id="btnMore">再来一组</button>' +
         '</div>';
-      if (mode === 'daily') {
-        var b = $('#btnMore');
-        if (b) b.onclick = function () {
-          state.today.ids = []; state.today.i = 0; state.today.pk = {}; queue = []; qi = 0;
-          renderQuiz();
-        };
-      }
+      var b = $('#btnMore');
+      if (b) b.onclick = function () {
+        state.today.ids = []; state.today.i = 0; state.today.pk = {}; queue = []; qi = 0;
+        renderQuiz();
+      };
       return;
     }
 
@@ -420,8 +429,7 @@
       r.onclick = function () {
         queue = [r.getAttribute('data-id')];
         qi = 0; mode = 'review';
-        renderQuiz();
-        switchView('quiz');
+        switchView('quiz', true);
       };
     });
   }
@@ -497,7 +505,14 @@
   }
 
   /* ---------- 视图切换 ---------- */
-  function switchView(name) {
+  function enterDaily() {
+    mode = 'daily';
+    queue = state.today.ids.filter(function (id) { return MAP[id]; });
+    qi = state.today.i | 0;
+    if (qi > queue.length) qi = queue.length;
+    renderQuiz();
+  }
+  function switchView(name, keepQueue) {
     document.querySelectorAll('.view').forEach(function (v) { v.classList.remove('on'); });
     var v = $('#v-' + name);
     if (v) v.classList.add('on');
@@ -507,7 +522,7 @@
     if (name === 'wrong') renderWrong();
     if (name === 'stat') renderStat();
     if (name === 'me') renderMe();
-    if (name === 'quiz') renderQuiz();
+    if (name === 'quiz') { if (keepQueue) renderQuiz(); else enterDaily(); }
     window.scrollTo({ top: 0 });
   }
 

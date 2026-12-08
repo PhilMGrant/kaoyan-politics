@@ -1,4 +1,4 @@
-const CACHE = 'zzst-v7';
+const CACHE = 'zzst-v8';
 const ASSETS = ['./', './index.html', './app.js', './data.js', './manifest.webmanifest',
   './icon-180.png', './icon-192.png', './icon-512.png'];
 // 页面、脚本、题库都走网络优先：更新立刻生效，断网时回落到缓存
