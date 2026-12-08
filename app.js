@@ -120,8 +120,16 @@
     var ids = [];
     var used = {};
 
-    // 计划里只放没做过的题；错题一律走「复习」入口
-    var fresh = pool.filter(function (q) { return !state.seen[q.id]; });
+    // 1) 到期的错题排前面，当作新题重做一遍（不显示上次的作答痕迹）
+    var due = dueWrongIds().filter(function (id) { return sel.length ? sel.indexOf(MAP[id].s) >= 0 : true; })
+      .sort(function (a, b) { return state.wrong[a].t - state.wrong[b].t; });
+    var cap = Math.max(1, Math.ceil(want * 0.5));
+    for (var i = 0; i < due.length && ids.length < cap; i++) {
+      if (!used[due[i]]) { used[due[i]] = 1; ids.push(due[i]); }
+    }
+
+    // 2) 剩下的名额全给没做过的题
+    var fresh = pool.filter(function (q) { return !state.seen[q.id] && !used[q.id]; });
     if (state.settings.order) shuffle(fresh);
     for (var j = 0; j < fresh.length && ids.length < want; j++) {
       used[fresh[j].id] = 1; ids.push(fresh[j].id);
@@ -239,6 +247,8 @@
       '<span class="tag">' + q.s + '</span>' +
       '<span class="tag' + (q.t ? ' multi' : '') + '">' + (q.t ? '多选' : '单选') + '</span>' +
       (mode === 'review' ? '<span class="tag" style="color:var(--warn)">复习中 ' + (qi + 1) + '/' + queue.length + '</span>' : '') +
+      (mode === 'daily' && state.wrong[q.id] && !(state.today.pk || {})[q.id]
+        ? '<span class="tag" style="color:var(--warn)">错题重做</span>' : '') +
       '</div>' +
       '<div class="qstem">' + esc(q.q) + '</div>' +
       '<div class="opts" id="opts">';
