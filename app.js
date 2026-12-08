@@ -157,24 +157,20 @@
   }
 
   function startReview() {
-    var due = dueWrongIds();
-    if (!due.length) {
-      var all = wrongIdsAll();
-      if (!all.length) { toast('错题本是空的哦'); return; }
-      if (all.every(function (id) { return state.wrong[id].mastered; })) {
-        toast('错题都掌握啦，想练的话去错题本里点');
-        return;
-      }
-      toast('今天没有到期的错题，休息一下～');
-      return;
-    }
+    var all = wrongIdsAll();
+    if (!all.length) { toast('错题本是空的哦'); return; }
+    var now = Date.now();
+    var due = [], later = [];
+    all.forEach(function (id) { (state.wrong[id].t <= now ? due : later).push(id); });
     due.sort(function (a, b) { return state.wrong[a].t - state.wrong[b].t; });
+    later.sort(function (a, b) { return state.wrong[a].t - state.wrong[b].t; });
     var sel = state.settings.subj || [];
-    if (sel.length) {
-      var f = due.filter(function (id) { return sel.indexOf(MAP[id].s) >= 0; });
-      if (f.length) due = f;
-    }
-    queue = due.slice(0, 30);
+    var pick = function (arr) {
+      return sel.length ? arr.filter(function (id) { return sel.indexOf(MAP[id].s) >= 0; }) : arr;
+    };
+    var list = pick(due).concat(pick(later));
+    if (!list.length) list = due.concat(later);     // 这一科没有错题就退回全部
+    queue = list.slice(0, 30);
     qi = 0; mode = 'review';
     switchView('quiz', true);
   }
@@ -456,7 +452,7 @@
       rs.textContent = rv.n ?
         '复习 ' + rv.n + ' 次 · 正确率 ' + Math.round(rv.r / rv.n * 100) + '%' +
         '　|　错题 ' + wrongIdsAll().length + ' 题，' + dueWrongIds().length + ' 题待复习' :
-        '还没复习过。错题会按 1/2/4/7/15/30 天的间隔回来找你';
+        '还没复习过。错题会按 1/2/4/7/15/30 天的间隔回来找你，想练随时点「练错题」';
     }
 
     // 分科
